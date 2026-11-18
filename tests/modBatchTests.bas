@@ -24,7 +24,8 @@ Public Sub GC_TestBatchProcessing()
     inputSheet.Range("A2").NumberFormat = "@"
     inputSheet.Range("A2").Value2 = "20261031"
     inputSheet.Range("B2").Value2 = "SP"
-    WriteTestRow inputSheet, 1, Array("DATE", "PLATFORM")
+    inputSheet.Range("C2").Value2 = "ALL"
+    WriteTestRow inputSheet, 1, Array("DATE", "PLATFORM", "SKU selection")
     cfg = ReadConfig(wb)
     RequireTest cfg.FirstDataRow = 4 And cfg.DateYMD = "20261031" And cfg.ShopCode = "SP", "Compact input config"
     inputSheet.Range("A2").Value2 = "20261002(M)"
@@ -152,6 +153,7 @@ Public Sub GC_TestBatchProcessing()
     TranslateRawInput_ToNormalizedRows wb
     LoadData_ToSKUSheet wb
     RequireTest GetBatchProperty(norm, "GC_BatchLoaded") = "YES", "Reload after clear"
+    TestSkuSelection wb, text
     wb.Activate
     MsgBox "Batch assertions passed. Synthetic workbook left open for XML export checks. No file was saved.", vbInformation
     Exit Sub
@@ -159,6 +161,126 @@ Failed:
     failure = Err.Description
     MsgBox "BATCH TEST FAILED: " & failure, vbCritical
     Err.Raise vbObjectError + 2400, "GC_TestBatchProcessing", failure
+End Sub
+
+Private Sub TestSkuSelection(ByVal wb As Workbook, ByVal text As String)
+    Dim inputSheet As Worksheet, norm As Worksheet, db As Worksheet
+    Dim cfg As AutoLoadConfig, skus As Object
+    Set inputSheet = wb.Worksheets("AutoLoad-Input")
+    Set norm = wb.Worksheets("NormalizedInput")
+    Set db = wb.Worksheets("Database")
+
+    ' Invalid selections must preserve all cell contents and invalidate the batch.
+    inputSheet.Range("C2").Value2 = ""
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest GetBatchProperty(norm, "GC_BatchReady") = "NO", "Blank selection blocks batch"
+    RequireTest wb.Worksheets("TEST-A").Range("A2").Value2 = text And _
+                norm.Range("B2").Value2 = text, "Blank selection preserves previous data"
+    inputSheet.Range("C2").Value2 = "UNKNOWN-SKU"
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest GetBatchProperty(norm, "GC_BatchReady") = "NO", "Unknown selection blocks batch"
+    RequireTest wb.Worksheets("TEST-B").Range("A2").Value2 = "BETA", "Unknown selection preserves outputs"
+
+    ' A missing or protected unselected destination must stop before any clear.
+    inputSheet.Range("C2").Value2 = "TEST-A"
+    WriteTestRow db, 5, Array("MISSING-SHEET", 1, 1, 0, 0, 0, 0, 0)
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest norm.Range("B2").Value2 = text And _
+                wb.Worksheets("TEST-A").Range("A2").Value2 = text, "Single-SKU clear preflights all sheets"
+    db.Rows(5).ClearContents
+    wb.Worksheets("TEST-IDLE").Protect
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest GetBatchProperty(norm, "GC_BatchReady") = "NO" And _
+                norm.Range("B2").Value2 = text, "Protected destination preserves normalized data"
+    wb.Worksheets("TEST-IDLE").Unprotect
+
+    norm.Protect
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest norm.Range("B2").Value2 = text And _
+                wb.Worksheets("TEST-B").Range("A2").Value2 = "BETA", "Protected normalized sheet prevents all clears"
+    norm.Unprotect
+
+    ' Filter before reading invalid cells on other SKUs; retain platform filtering.
+    wb.Worksheets("TEST-IDLE").Range("A2").Value2 = "OLD-IDLE-DATA"
+    inputSheet.Range("D6").Value = CVErr(xlErrNA)
+    inputSheet.Range("C6").Value = CVErr(xlErrNA)
+    inputSheet.Range("C2").Value2 = " test-a "
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest GetBatchProperty(norm, "GC_BatchReady") = "YES", "Single-SKU translation ignores other Qty errors"
+    Set skus = NormalizedSkus(norm)
+    RequireTest skus.Count = 1 And skus.Exists("TEST-A"), "Only selected SKU normalized"
+    RequireTest norm.Cells(norm.Rows.Count, "A").End(xlUp).Row = 2 And _
+                norm.Range("H2").Value2 = 3, "Selected SKU groups duplicate rows within SP"
+    RequireTest norm.Range("F2").Value2 = "00012345678901234567" And _
+                norm.Range("B2").Value2 = text, "Single-SKU preserves OID and Unicode"
+    RequireTest wb.Worksheets("TEST-A").Range("A2").Value2 = "" And _
+                wb.Worksheets("TEST-B").Range("A2").Value2 = "" And _
+                wb.Worksheets("TEST-IDLE").Range("A2").Value2 = "", "Translate clears all Database SKU outputs"
+    RequireTest wb.Worksheets("TEST-UNUSED").Range("A2").Value2 = "KEEP-UNUSED", "Translate preserves unrelated sheets"
+    inputSheet.Range("D6").Value2 = 1
+    inputSheet.Range("C6").Value2 = "Shopee"
+    LoadData_ToSKUSheet wb
+    RequireTest GetBatchProperty(norm, "GC_BatchLoaded") = "YES" And _
+                wb.Worksheets("TEST-A").Range("A2").Value2 = text And _
+                wb.Worksheets("TEST-B").Range("A2").Value2 = "", "Single-SKU load routes only selected data"
+
+    ' Both Load and Export share RequireBatch; a C2 change must reject old data.
+    inputSheet.Range("C2").Value2 = "TEST-B"
+    RequireSelectionBlocked wb, False
+    RequireSelectionBlocked wb, True
+    TranslateRawInput_ToNormalizedRows wb
+    LoadData_ToSKUSheet wb
+    RequireTest norm.Range("A2").Value2 = "TEST-B" And _
+                wb.Worksheets("TEST-A").Range("A2").Value2 = "" And _
+                wb.Worksheets("TEST-B").Range("A2").Value2 = "BETA", "Switching SKU starts a clean batch"
+    inputSheet.Range("C2").Value2 = "ALL"
+    RequireSelectionBlocked wb, True
+
+    ' Quantity failures must still block a selected batch after clearing old data.
+    inputSheet.Range("C2").Value2 = "TEST-A"
+    inputSheet.Range("D5").Value2 = 1
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest GetBatchProperty(norm, "GC_BatchReady") = "NO" And _
+                norm.Range("A2").Value2 = "", "Single-SKU explicit mismatch blocks batch"
+    inputSheet.Range("D5").Value2 = 2
+
+    ' A valid selection with no matching input also leaves no stale output.
+    inputSheet.Range("C2").Value2 = "TEST-IDLE"
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest GetBatchProperty(norm, "GC_BatchReady") = "NO" And _
+                norm.Range("A2").Value2 = "", "No matching SKU rows leaves empty blocked batch"
+    inputSheet.Range("C2").Value2 = "TEST-A"
+    inputSheet.Range("B2").Value2 = "TT"
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest norm.Range("F2").Value2 = "TT-001" And norm.Range("H2").Value2 = 2, "Single SKU plus TT uses implicit Qty"
+    inputSheet.Range("B2").Value2 = "ALL"
+    TranslateRawInput_ToNormalizedRows wb
+    RequireTest norm.Cells(norm.Rows.Count, "A").End(xlUp).Row = 3 And _
+                norm.Range("H2").Value2 = 3 And norm.Range("H3").Value2 = 2, "Single SKU plus ALL includes both platform groups"
+
+    ' ALL retains the previous behavior: Translate does not clear output sheets.
+    inputSheet.Range("C2").Value2 = " all "
+    inputSheet.Range("B2").Value2 = "SP"
+    wb.Worksheets("TEST-IDLE").Range("A2").Value2 = "KEEP-IDLE"
+    TranslateRawInput_ToNormalizedRows wb
+    cfg = ReadConfig(wb)
+    RequireTest cfg.SelectedSku = "ALL", "Selection case and whitespace normalized"
+    Set skus = NormalizedSkus(norm)
+    RequireTest skus.Count = 2 And GetBatchProperty(norm, "GC_BatchReady") = "YES", "ALL restores multi-SKU batch"
+    LoadData_ToSKUSheet wb
+    RequireTest wb.Worksheets("TEST-IDLE").Range("A2").Value2 = "KEEP-IDLE", "ALL preserves inactive SKU outputs"
+End Sub
+
+Private Sub RequireSelectionBlocked(ByVal wb As Workbook, ByVal loaded As Boolean)
+    Dim cfg As AutoLoadConfig, skus As Object, blocked As Boolean
+    cfg = ReadConfig(wb)
+    Set skus = NormalizedSkus(wb.Worksheets("NormalizedInput"))
+    On Error Resume Next
+    RequireBatch wb, cfg, wb.Worksheets("NormalizedInput"), skus, loaded
+    blocked = (Err.Number <> 0)
+    Err.Clear
+    On Error GoTo 0
+    RequireTest blocked, "Changed C2 blocks previous batch"
 End Sub
 
 Private Sub WriteTestRow(ByVal ws As Worksheet, ByVal rowIndex As Long, ByVal values As Variant)

@@ -20,6 +20,7 @@ Public Type AutoLoadConfig
     DateYMD As String
     DateMMDD As String
     ShopCode As String
+    SelectedSku As String
     
     FirstDataRow As Long
     
@@ -41,6 +42,7 @@ Public Function ReadConfig(ByVal wb As Workbook) As AutoLoadConfig
     cfg.DateYMD = FormatDateYMD(ws.Range("A2").value)
     cfg.DateMMDD = Mid$(cfg.DateYMD, 5)
     cfg.ShopCode = GetShopCode(ws.Range("B2").value)
+    cfg.SelectedSku = UCase$(Trim$(CStr(ws.Range("C2").Value2)))
 
     cfg.FirstDataRow = 4
     
@@ -53,7 +55,7 @@ Public Function ReadConfig(ByVal wb As Workbook) As AutoLoadConfig
     ReadConfig = cfg
 End Function
 
-' Batch processing reads B:H directly from Database; no SKU selector is required.
+' Both selection modes read per-SKU settings directly from Database B:H.
 Public Sub ReadSkuConfig(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig, ByVal sku As String)
     Dim ws As Worksheet, r As Long, foundRow As Long, c As Long
     Dim headers As Variant
@@ -105,6 +107,10 @@ Public Sub ValidateBatchInput(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig)
     If cfg.ShopCode <> "SP" And cfg.ShopCode <> "TT" And cfg.ShopCode <> "ALL" Then
         Err.Raise vbObjectError + 2105, , "Select SP, TT or ALL in AutoLoad-Input!B2, then run Translate Input."
     End If
+    If cfg.SelectedSku = "" Then
+        Err.Raise vbObjectError + 2113, , "Select ALL or a Database SKU in AutoLoad-Input!C2."
+    End If
+    If cfg.SelectedSku <> "ALL" Then ReadSkuConfig wb, cfg, cfg.SelectedSku
     qtyHeader = UCase$(Trim$(CStr(ws.Range("D3").Value2)))
     If UCase$(Trim$(CStr(ws.Range("C3").Value2))) <> "PLATFORM" Or _
        (qtyHeader <> "QTY" And qtyHeader <> ChrW(&HE08) & ChrW(&HE33) & ChrW(&HE19) & ChrW(&HE27) & ChrW(&HE19)) Or _
@@ -175,7 +181,7 @@ End Function
 
 Public Function BatchConfigKey(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig, ByVal skus As Object) As String
     Dim sku As Variant, result As String
-    result = cfg.ShopCode & "|" & cfg.DateYMD
+    result = "SKU=" & cfg.SelectedSku & "|" & cfg.ShopCode & "|" & cfg.DateYMD
     For Each sku In skus.Keys
         ReadSkuConfig wb, cfg, CStr(sku)
         result = result & "|" & cfg.sku & ":" & cfg.SetsPerRow & ":" & cfg.CopyNameA & ":" & _
@@ -191,7 +197,7 @@ Public Sub RequireBatch(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig, ByVal
         Err.Raise vbObjectError + 2108, , "Run Translate Input successfully before continuing."
     End If
     If GetBatchProperty(ws, "GC_BatchConfig") <> BatchConfigKey(wb, cfg, skus) Then
-        Err.Raise vbObjectError + 2109, , "Platform, date or Database settings changed. Run Translate Input again."
+        Err.Raise vbObjectError + 2109, , "SKU selection, platform, date or Database settings changed. Run Translate Input again."
     End If
     If loaded And GetBatchProperty(ws, "GC_BatchLoaded") <> "YES" Then
         Err.Raise vbObjectError + 2110, , "Run Load Data successfully before exporting XML."

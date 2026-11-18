@@ -18,6 +18,13 @@
 - การจัดเก็บ source code ยังไม่ถือว่าได้ build หรือทดสอบ add-in จาก source เหล่านี้แล้ว
 - ต้องจัดเตรียมและตรวจสอบ Ribbon XML, โค้ด ThisWorkbook/Worksheet, references และกระบวนการ import/build ให้ครบก่อนออก release ถัดไป
 
+## [3.5.2] - 2026-11-18
+
+### Added
+- เพิ่มตัวเลือก AutoLoad-Input!C2: ALL ประมวลผลทุก SKU ตามเดิม หรือเลือก SKU จาก Database เพื่อกรองร่วมกับ Platform ก่อน Normalize โดย Load/XML ใช้เฉพาะ SKU ในรอบนั้น
+- โหมด SKU เดียวตรวจปลายทางทุกชีตก่อนล้าง NormalizedInput และทุกชีต SKU ใน Database แล้วเริ่มแปลใหม่ เก็บหัวตารางและรูปแบบไว้ พร้อมตรวจการเปลี่ยน C2 ก่อน Load/XML
+- เพิ่มกรณีทดสอบข้อมูลสมมติและคู่มือสำหรับตัวเลือก SKU; ยังไม่ได้ Compile หรือรันชุดทดสอบที่เพิ่มใน Excel ระหว่างการแก้ source นี้
+
 ## [3.5.1] - 2026-11-01
 
 ### Changed

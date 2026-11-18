@@ -13,7 +13,7 @@ Option Explicit
 ' 5. Parsed quantity must equal the summed order quantity.
 ' 6. A group is written only when validation succeeds.
 '
-' Platform filters source rows before grouping; parsing grammar is unchanged.
+' Platform and optional SKU selection filter rows before grouping.
 '------------------------------------------------------------------------------
 Public Sub TranslateRawInput_ToNormalizedRows(ByVal wb As Workbook)
 
@@ -54,6 +54,10 @@ Public Sub TranslateRawInput_ToNormalizedRows(ByVal wb As Workbook)
 
     If wsNorm Is Nothing Then Exit Sub
 
+    ' Single-SKU runs start with empty normalized and all Database SKU outputs.
+    ' The shared clear routine preflights every destination and raises failures.
+    If cfg.SelectedSku <> "ALL" Then ClearSkuOutputData wb, True
+
     lastRow = FindLastInputRow(wsInput, cfg)
 
     If lastRow < cfg.FirstDataRow Then
@@ -81,14 +85,15 @@ Public Sub TranslateRawInput_ToNormalizedRows(ByVal wb As Workbook)
     Next sku
 
     '----------------------------------------------------------------------
-    ' No rows match the selected platform.
+    ' No rows match the selected platform and SKU.
     '----------------------------------------------------------------------
     If groups.Count = 0 Then
 
         MsgBox _
-            "No input rows were found for platform " & cfg.ShopCode & ".", _
+            "No input rows were found for platform " & cfg.ShopCode & _
+            " and SKU selection " & cfg.SelectedSku & ".", _
             vbCritical, _
-            "GC AutoLoad - Platform filter"
+            "GC AutoLoad - Input filter"
 
         Exit Sub
 
@@ -269,6 +274,7 @@ NextGroup:
         MsgBox _
             "Translate completed successfully." & vbCrLf & vbCrLf & _
             "Platform: " & cfg.ShopCode & "; SKUs: " & skus.Count & vbCrLf & _
+            "SKU selection: " & cfg.SelectedSku & vbCrLf & _
             "Orders processed: " & groups.Count & vbCrLf & _
             "Rows created in NormalizedInput: " & (outRow - 2), _
             vbInformation, _
@@ -393,6 +399,13 @@ Private Function BuildOrderSkuGroups(ByVal wsInput As Worksheet, ByRef cfg As Au
 
     For r = cfg.FirstDataRow To lastRow
 
+        ' Skip unrelated SKUs before reading their platform, Qty or Raw Input.
+        If cfg.SelectedSku <> "ALL" Then
+            If StrComp(Trim$(CStr(wsInput.Cells(r, cfg.ColSku).Value2)), cfg.SelectedSku, vbTextCompare) <> 0 Then
+                GoTo NextInputRow
+            End If
+        End If
+
         ' Excluded platforms must not affect validation or grouping.
         If MatchesPlatform(wsInput.Cells(r, cfg.ColPlatform).Value2, cfg.ShopCode) Then
         rowSku = Trim$(CStr(wsInput.Cells(r, cfg.ColSku).value))
@@ -460,6 +473,7 @@ Private Function BuildOrderSkuGroups(ByVal wsInput As Worksheet, ByRef cfg As Au
             End If
         End If
 
+NextInputRow:
     Next r
 
     Set BuildOrderSkuGroups = groups

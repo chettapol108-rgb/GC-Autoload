@@ -16,6 +16,8 @@ Assertions ครอบคลุม SP กับ Shopee แบบไม่สน
 
 ## ตรวจด้วยมือเพิ่มเติม
 
+- Source ปัจจุบันต้องกำหนด C2=`ALL` หรือ SKU จาก Database เพิ่มเติม ชุดทดสอบตั้ง C2=`ALL` สำหรับกรณีเดิม และเพิ่ม assertions สำหรับ SKU เดียว, การกรองร่วมกับ Platform, การข้าม Qty/Platform ผิดพลาดของ SKU อื่น, การล้างทุกชีต SKU ก่อนแปล, C2 ว่าง/ไม่พบ, ไม่มีข้อมูลตรงตัวกรอง, ชีตปลายทางหาย/ป้องกัน, การเปลี่ยน C2 แล้วบล็อก Load/Export และการกลับไป ALL ยังไม่ได้รัน assertions ที่เพิ่มใน Excel ระหว่างการแก้ source นี้
+- ทดสอบ C2=`TEST-A` กับ B2=`SP` แล้ว Translate → Load → Export ต้องได้เฉพาะ `TEST-A.xml` และชีต TEST-B/TEST-IDLE ต้องว่าง ทดสอบ C2=`TEST-B` ต้องได้เฉพาะ `TEST-B.xml` เปลี่ยน C2 จาก SKU หนึ่งเป็นอีก SKU หรือ ALL หลัง Load แล้วลอง Export ต้องบล็อกก่อนแสดงหน้าต่างเลือกโฟลเดอร์ และต้อง Translate/Load ใหม่ก่อน
 - รัน Export XML กับ workbook สมมติที่ชุดทดสอบทิ้งไว้ เลือกโฟลเดอร์ทดสอบ ต้องได้โฟลเดอร์รอบ SP ใหม่และไฟล์ `TEST-A.xml`, `TEST-B.xml` เท่านั้น การยกเลิกเลือกโฟลเดอร์ต้องไม่สร้างไฟล์ รันซ้ำต้องสร้างโฟลเดอร์ใหม่ ไม่เขียนทับ
 - ตรวจ TEST-A.xml ว่าศูนย์นำหน้า OID, ภาษาไทย/จีน/เกาหลี/emoji อยู่ครบ และ `& < > " '` ถูก escape ถูกต้อง ตรวจบาร์โค้ดและการแปลง `||` เป็นขึ้นบรรทัดตามพฤติกรรมเดิม แล้วเปิดกับเทมเพลต Illustrator ที่ตรงกับหัวตัวแปร
 - เปลี่ยน B2 เป็น TT ต้องบล็อก Export ก่อน Translate/Load ใหม่ หลังทำครบแล้วต้องได้เฉพาะข้อมูล TikTok/Facebook และ SHOP/FN ใช้ TT ห้ามนำผล SP เก่ามาปะปน
@@ -25,7 +27,7 @@ Assertions ครอบคลุม SP กับ Shopee แบบไม่สน
 - ทดสอบสำเนา OID=2 ด้วยหัว OID ที่ไม่ซ้ำ, Barcode=0 และ NameC/NameD ที่มีหลายสำเนา เตรียมหัวชีตให้ตรงค่าตั้ง ตรวจ SKU/DATE/SHOP/FN ไม่ถูกเขียนทับ
 - เพิ่มชีต SKU ที่มีข้อมูลเก่าแต่ไม่มี SKU นั้นใน input รอบที่เลือก เมื่อ Load ต้องไม่ถูกล้าง และต้องไม่ถูก Export; เมื่อ Clear Data ต้องถูกล้างหากอยู่ใน Database
 - บันทึกและเปิดสำเนาทดสอบใหม่ ตรวจ CustomProperties คงอยู่ และ Load/Export ตรวจ platform ได้เหมือนเดิม ทดสอบจำนวน SKU มากพอให้ข้อมูลค่าตั้งยาวเกิน 200 ตัวอักษร
-- ตรวจปุ่ม Ribbon เดิมทั้ง Translate, Load, Export, Clear Data และ version label ต้องแสดง GC AutoLoad v3.5.1 ไม่มีการสร้าง Ribbon XML ในงานนี้ Clear Data ล้างทุกชีต SKU ที่ระบุใน Database โดยไม่ต้อง Translate และไม่ขึ้นกับ Date/Platform เก็บหัวตารางและชีตที่ไม่ใช่ SKU ไว้ และต้อง Load ใหม่ก่อน Export
+- ตรวจปุ่ม Ribbon เดิมทั้ง Translate, Load, Export, Clear Data และ version label ต้องแสดง GC AutoLoad v3.5.2 ไม่มีการสร้าง Ribbon XML ในงานนี้ Clear Data ล้างทุกชีต SKU ที่ระบุใน Database โดยไม่ต้อง Translate และไม่ขึ้นกับ Date/Platform เก็บหัวตารางและชีตที่ไม่ใช่ SKU ไว้ และต้อง Load ใหม่ก่อน Export
 - เปรียบเทียบ parser กับ workflow เดิมด้วยข้อมูลสมมติ ทั้งชื่อเดี่ยว, หลายชื่อ, หลาย SKU ใน Raw Input และข้อความไทยที่มี marker บรรทัด
 
 ถ้าทดสอบด้วย automation ในภายหลัง ต้องเข้าถึง VBA project object model ได้ อธิบายและขออนุญาตก่อนเปลี่ยนค่าความปลอดภัยใด ๆ การทดสอบด้วย VBA editor ด้วยมือไม่จำเป็นต้องเปิดสิทธิ์ automation นี้

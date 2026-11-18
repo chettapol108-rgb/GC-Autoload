@@ -211,13 +211,32 @@ End Sub
 
 
 Public Sub ClearData_BySKU(ByVal wb As Workbook)
+    Dim cleared As Long
+    On Error GoTo Failed
+    cleared = ClearSkuOutputData(wb)
+    If cleared = 0 Then
+        MsgBox "No SKUs found in Database.", vbExclamation
+    Else
+        MsgBox "Data cleared for all Database SKUs. Sheets: " & cleared, vbInformation
+    End If
+    Exit Sub
+Failed:
+    MsgBox "Clear Data stopped: " & Err.Description, vbExclamation
+End Sub
+
+' Raises errors to the caller so Translate cannot continue after a failed clear.
+' Validate every destination, including normalized output when requested,
+' before clearing any cell contents.
+Public Function ClearSkuOutputData(ByVal wb As Workbook, Optional ByVal clearNormalized As Boolean = False) As Long
     Dim ws As Worksheet, wsNorm As Worksheet, wsDatabase As Worksheet
     Dim skus As Object, sku As Variant
     Dim r As Long, skuName As String
 
-    On Error GoTo Failed
     Set wsDatabase = wb.Worksheets("Database")
     Set wsNorm = wb.Worksheets("NormalizedInput")
+    If clearNormalized And wsNorm.ProtectContents Then
+        Err.Raise vbObjectError + 2219, , "Protected output sheet: NormalizedInput"
+    End If
     If StrComp(Trim$(CStr(wsDatabase.Range("A1").Value2)), "SKU", vbTextCompare) <> 0 Then
         Err.Raise vbObjectError + 2216, , "Database!A1 must be SKU."
     End If
@@ -228,8 +247,7 @@ Public Sub ClearData_BySKU(ByVal wb As Workbook)
         If skuName <> "" Then skus(skuName) = True
     Next r
     If skus.Count = 0 Then
-        MsgBox "No SKUs found in Database.", vbExclamation
-        Exit Sub
+        Exit Function
     End If
     ' Preflight all Database SKU sheets, independent of input and batch state.
     For Each sku In skus.Keys
@@ -245,15 +263,16 @@ Public Sub ClearData_BySKU(ByVal wb As Workbook)
         End If
     Next sku
     SetBatchProperty wsNorm, "GC_BatchLoaded", "NO"
+    If clearNormalized Then
+        SetBatchProperty wsNorm, "GC_BatchReady", "NO"
+        wsNorm.rows("2:" & wsNorm.rows.Count).ClearContents
+    End If
     For Each sku In skus.Keys
         Set ws = wb.Worksheets(CStr(sku))
         ws.rows("2:" & ws.rows.Count).ClearContents
     Next sku
-    MsgBox "Data cleared for all Database SKUs. Sheets: " & skus.Count, vbInformation
-    Exit Sub
-Failed:
-    MsgBox "Clear Data stopped: " & Err.Description, vbExclamation
-End Sub
+    ClearSkuOutputData = skus.Count
+End Function
 
 Private Function GetHeaderColumn(ws As Worksheet, ByVal headerName As String) As Long
     Dim lastCol As Long

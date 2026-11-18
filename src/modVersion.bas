@@ -1,12 +1,17 @@
 Option Explicit
 
-Public Const GC_AUTOLOAD_VERSION As String = "3.5.1"
-Public Const GC_AUTOLOAD_RELEASE_DATE As String = "2026-11-01"
+Public Const GC_AUTOLOAD_VERSION As String = "3.5.2"
+Public Const GC_AUTOLOAD_RELEASE_DATE As String = "2026-11-18"
 '==============================================================================
 ' GC AutoLoad
 '==============================================================================
 '
 ' VERSION HISTORY
+' v3.5.2 - 2026-11-18
+' - Added ALL or single-SKU selection from AutoLoad-Input!C2.
+' - Single-SKU translation clears normalized and all Database SKU outputs first.
+' - Included SKU selection in batch checks before Load Data and XML export.
+'
 ' v3.5.1 - 2026-11-01
 ' - Moved Date/Platform to A2/B2, input headers to row 3 and data to row 4.
 ' - Removed the input SKU selector and copy-count previews.
