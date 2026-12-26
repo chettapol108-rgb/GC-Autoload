@@ -16,9 +16,9 @@ Public Sub GC_TestBatchProcessing()
     db.Name = "Database"
     Set norm = wb.Worksheets.Add(After:=db)
     norm.Name = "NormalizedInput"
-    WriteTestRow db, 1, Array("SKU", "Set", "Name A", "Name B", "Name C", "Name D", "OID", "Barcode")
-    WriteTestRow db, 2, Array("TEST-A", 2, 1, 0, 0, 0, 1, 1)
-    WriteTestRow db, 3, Array("TEST-B", 1, 2, 1, 0, 0, 0, 0)
+    WriteTestRow db, 1, Array("SKU", "Set", "Name A", "Name B", "Name C", "Name D", "OID", "Barcode", "HasHeader")
+    WriteTestRow db, 2, Array("TEST-A", 2, 1, 0, 0, 0, 1, 1, 0)
+    WriteTestRow db, 3, Array("TEST-B", 1, 2, 1, 0, 0, 0, 0, 0)
     WriteTestRow norm, 1, Array("SKU", "NameA", "NameB", "NameC", "NameD", "OID", "Barcode", "Qty")
     WriteTestRow inputSheet, 3, Array("SKU", "Barcode (Order ID)", "PLATFORM", "Qty", "Raw Input")
     inputSheet.Range("A2").NumberFormat = "@"
@@ -116,7 +116,7 @@ Public Sub GC_TestBatchProcessing()
     TranslateRawInput_ToNormalizedRows wb
     RequireTest GetBatchProperty(norm, "GC_BatchReady") = "NO", "Missing Database SKU blocks batch"
     inputSheet.Range("A4:A5").Value2 = "TEST-A"
-    WriteTestRow db, 4, Array("TEST-A", 2, 1, 0, 0, 0, 1, 1)
+    WriteTestRow db, 4, Array("TEST-A", 2, 1, 0, 0, 0, 1, 1, 0)
     TranslateRawInput_ToNormalizedRows wb
     RequireTest GetBatchProperty(norm, "GC_BatchReady") = "NO", "Duplicate Database SKU blocks batch"
     db.Rows(4).ClearContents
@@ -127,14 +127,14 @@ Public Sub GC_TestBatchProcessing()
     RequireTest GetBatchProperty(norm, "GC_BatchLoaded") = "YES", "Final valid batch"
     MakeTestOutput wb, "TEST-UNUSED", Array("N1-A1")
     wb.Worksheets("TEST-UNUSED").Range("A2").Value2 = "KEEP-UNUSED"
-    WriteTestRow db, 4, Array("TEST-IDLE", 1, 1, 0, 0, 0, 0, 0)
+    WriteTestRow db, 4, Array("TEST-IDLE", 1, 1, 0, 0, 0, 0, 0, 0)
     MakeTestOutput wb, "TEST-IDLE", Array("N1-A1", "DATE", "SHOP", "SKU", "FN")
     wb.Worksheets("TEST-IDLE").Range("A2").Value2 = "OLD-IDLE-DATA"
     ' Clear must work without a successful Translate or valid Date/Platform.
     SetBatchProperty norm, "GC_BatchReady", "NO"
     inputSheet.Range("A2").Value = CVErr(xlErrNA)
     inputSheet.Range("B2").Value = CVErr(xlErrNA)
-    WriteTestRow db, 5, Array("MISSING-SHEET", 1, 1, 0, 0, 0, 0, 0)
+    WriteTestRow db, 5, Array("MISSING-SHEET", 1, 1, 0, 0, 0, 0, 0, 0)
     ClearData_BySKU wb
     RequireTest wb.Worksheets("TEST-IDLE").Range("A2").Value2 = "OLD-IDLE-DATA" And _
                 wb.Worksheets("TEST-A").Range("A2").Value2 = text, "Clear preflights every destination"
@@ -163,6 +163,113 @@ Failed:
     Err.Raise vbObjectError + 2400, "GC_TestBatchProcessing", failure
 End Sub
 
+' Standalone regression test for HasHeader; creates only an unsaved test workbook.
+Public Sub GC_TestHeaderProcessing()
+    Dim wb As Workbook, inputSheet As Worksheet, norm As Worksheet, db As Worksheet
+    Dim cfg As AutoLoadConfig, skus As Object, blocked As Boolean
+    Dim invalid As Variant, sample As Variant, thaiName As String, failure As String
+    On Error GoTo Failed
+    Set wb = Application.Workbooks.Add(xlWBATWorksheet)
+    Set inputSheet = wb.Worksheets(1)
+    inputSheet.Name = "AutoLoad-Input"
+    Set db = wb.Worksheets.Add(After:=inputSheet)
+    db.Name = "Database"
+    Set norm = wb.Worksheets.Add(After:=db)
+    norm.Name = "NormalizedInput"
+    WriteTestRow db, 1, Array("SKU", "Set", "Name A", "Name B", "Name C", "Name D", "OID", "Barcode", "HasHeader")
+    WriteTestRow db, 2, Array("TEST-HEADER", 2, 3, 0, 0, 0, 1, 0, 1)
+    WriteTestRow db, 3, Array("TEST-FULL", 2, 3, 0, 0, 0, 1, 0, 0)
+    WriteTestRow db, 4, Array("TEST-ONE", 2, 1, 0, 0, 0, 0, 0, 1)
+    WriteTestRow norm, 1, Array("SKU", "NameA", "NameB", "NameC", "NameD", "OID", "Barcode", "Qty")
+    WriteTestRow inputSheet, 3, Array("SKU", "Barcode (Order ID)", "PLATFORM", "Qty", "Raw Input")
+    inputSheet.Range("A2").NumberFormat = "@"
+    inputSheet.Range("A2").Value2 = "20261226"
+    inputSheet.Range("B2").Value2 = "ALL"
+    inputSheet.Range("C2").Value2 = "ALL"
+    MakeTestOutput wb, "TEST-HEADER", Array("N1_A1", "N1_A2", "N1_A3", "N1_OID", "N2_A1", "N2_A2", "N2_A3", "N2_OID", "DATE", "SHOP", "SKU", "FN")
+    MakeTestOutput wb, "TEST-FULL", Array("N1_A1", "N1_A2", "N1_A3", "N1_OID", "N2_A1", "N2_A2", "N2_A3", "N2_OID", "DATE", "SHOP", "SKU", "FN")
+    MakeTestOutput wb, "TEST-ONE", Array("N1_A1", "N2_A1", "DATE", "SHOP", "SKU", "FN")
+    WriteTestRow inputSheet, 4, Array("TEST-HEADER", "000123", "Shopee", 3, "NAPHAKIN NAMWONG")
+    WriteTestRow inputSheet, 5, Array("TEST-FULL", "000456", "Shopee", 1, "NAPHAKIN NAMWONG")
+    WriteTestRow inputSheet, 6, Array("TEST-ONE", "000789", "Shopee", 2, "NAPHAKIN NAMWONG")
+    TranslateRawInput_ToNormalizedRows wb
+    LoadData_ToSKUSheet wb
+    RequireTest GetBatchProperty(norm, "GC_BatchLoaded") = "YES", "Header batch loaded"
+    RequireTest norm.Range("B2").Value2 = "NAPHAKIN NAMWONG", "Normalized full name retained"
+    With wb.Worksheets("TEST-HEADER")
+        RequireTest .Range("A2").Value2 = "NAPHAKIN NAMWONG" And .Range("B2").Value2 = "NAPHAKIN NAMWONG", "Earlier Name A copies unchanged"
+        RequireTest .Range("C2").Value2 = "NAPHAKIN" And .Range("G2").Value2 = "NAPHAKIN", "Header shortened in each set"
+        RequireTest .Range("C3").Value2 = "NAPHAKIN" And .Range("G3").Value2 = "", "Header wrap and partial final row"
+        RequireTest .Range("D2").Value2 = "000123", "Header does not alter OID"
+    End With
+    RequireTest wb.Worksheets("TEST-FULL").Range("C2").Value2 = "NAPHAKIN NAMWONG", "HasHeader zero retains full name"
+    RequireTest wb.Worksheets("TEST-ONE").Range("A2").Value2 = "NAPHAKIN" And _
+                wb.Worksheets("TEST-ONE").Range("B2").Value2 = "NAPHAKIN", "One Name A copy is the header in each set"
+
+    ' Changing HasHeader must block both Load and Export until translation repeats.
+    db.Range("I2").Value2 = 0
+    cfg = ReadConfig(wb)
+    Set skus = NormalizedSkus(norm)
+    On Error Resume Next
+    RequireBatch wb, cfg, norm, skus, False
+    blocked = (Err.Number <> 0)
+    Err.Clear
+    On Error GoTo Failed
+    RequireTest blocked, "Changed HasHeader blocks Load"
+    blocked = False
+    On Error Resume Next
+    RequireBatch wb, cfg, norm, skus, True
+    blocked = (Err.Number <> 0)
+    Err.Clear
+    On Error GoTo Failed
+    RequireTest blocked, "Changed HasHeader blocks Export"
+    TranslateRawInput_ToNormalizedRows wb
+    LoadData_ToSKUSheet wb
+    RequireTest wb.Worksheets("TEST-HEADER").Range("C2").Value2 = "NAPHAKIN NAMWONG", "Flag resets between SKUs and batches"
+
+    db.Range("I2").Value2 = 1
+    thaiName = ChrW(&HE14) & "." & ChrW(&HE0A) & "." & ChrW(&HE19) & ChrW(&HE20) & ChrW(&HE04) & ChrW(&HE34) & ChrW(&HE19)
+    For Each sample In Array("NAPHAKIN", thaiName & " SURNAME", "  NAPHAKIN   NAMWONG  ")
+        inputSheet.Range("E4").Value2 = sample
+        TranslateRawInput_ToNormalizedRows wb
+        LoadData_ToSKUSheet wb
+        RequireTest GetBatchProperty(norm, "GC_BatchLoaded") = "YES", "Header sample loaded"
+        RequireTest wb.Worksheets("TEST-HEADER").Range("C2").Value2 = Split(Trim$(CStr(sample)), " ")(0), "First word and attached Thai prefix"
+    Next sample
+
+    For Each invalid In Array(2, -1, 0.5, "bad", True, CVErr(xlErrNA))
+        db.Range("I2").Value = invalid
+        RequireHeaderConfigRejected wb
+    Next invalid
+    db.Range("I2").ClearContents
+    RequireHeaderConfigRejected wb
+    db.Range("I2").Value2 = 1
+    db.Range("C2").Value2 = 0
+    RequireHeaderConfigRejected wb
+    db.Range("C2").Value2 = 3
+    db.Range("I1").Value2 = "PLATFORM"
+    RequireHeaderConfigRejected wb
+    db.Range("I1").Value2 = "HasHeader"
+    wb.Activate
+    MsgBox "Header assertions passed. Synthetic workbook left open; no file was saved.", vbInformation
+    Exit Sub
+Failed:
+    failure = Err.Description
+    MsgBox "HEADER TEST FAILED: " & failure, vbCritical
+    Err.Raise vbObjectError + 2402, "GC_TestHeaderProcessing", failure
+End Sub
+
+Private Sub RequireHeaderConfigRejected(ByVal wb As Workbook)
+    Dim cfg As AutoLoadConfig, blocked As Boolean
+    cfg = ReadConfig(wb)
+    On Error Resume Next
+    ReadSkuConfig wb, cfg, "TEST-HEADER"
+    blocked = (Err.Number <> 0)
+    Err.Clear
+    On Error GoTo 0
+    RequireTest blocked, "Invalid HasHeader configuration rejected"
+End Sub
+
 Private Sub TestSkuSelection(ByVal wb As Workbook, ByVal text As String)
     Dim inputSheet As Worksheet, norm As Worksheet, db As Worksheet
     Dim cfg As AutoLoadConfig, skus As Object
@@ -183,7 +290,7 @@ Private Sub TestSkuSelection(ByVal wb As Workbook, ByVal text As String)
 
     ' A missing or protected unselected destination must stop before any clear.
     inputSheet.Range("C2").Value2 = "TEST-A"
-    WriteTestRow db, 5, Array("MISSING-SHEET", 1, 1, 0, 0, 0, 0, 0)
+    WriteTestRow db, 5, Array("MISSING-SHEET", 1, 1, 0, 0, 0, 0, 0, 0)
     TranslateRawInput_ToNormalizedRows wb
     RequireTest norm.Range("B2").Value2 = text And _
                 wb.Worksheets("TEST-A").Range("A2").Value2 = text, "Single-SKU clear preflights all sheets"

@@ -162,7 +162,11 @@ Private Sub LoadOneSku(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig, ByVal 
 
                 tempValue = wsNorm.Cells(i, "B").value
                 For j = 1 To cfg.CopyNameA
-                    wsOutput.Cells(outRow, destCol).value = tempValue
+                    If cfg.HasHeader And j = cfg.CopyNameA Then
+                        wsOutput.Cells(outRow, destCol).value = HeaderNameFromNameA(tempValue)
+                    Else
+                        wsOutput.Cells(outRow, destCol).value = tempValue
+                    End If
                     destCol = destCol + 1
                 Next j
 
@@ -209,6 +213,19 @@ Private Sub LoadOneSku(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig, ByVal 
 
 End Sub
 
+
+' Only the final Name A copy in each set uses the first space-delimited word.
+' Keep normalized names and all other copies unchanged.
+Private Function HeaderNameFromNameA(ByVal fullName As String) As String
+    Dim trimmedName As String, firstSpace As Long
+    trimmedName = Trim$(fullName)
+    firstSpace = InStr(1, trimmedName, " ", vbBinaryCompare)
+    If firstSpace > 0 Then
+        HeaderNameFromNameA = Left$(trimmedName, firstSpace - 1)
+    Else
+        HeaderNameFromNameA = trimmedName
+    End If
+End Function
 
 Public Sub ClearData_BySKU(ByVal wb As Workbook)
     Dim cleared As Long

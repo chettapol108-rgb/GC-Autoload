@@ -1,12 +1,18 @@
 Option Explicit
 
-Public Const GC_AUTOLOAD_VERSION As String = "3.5.2"
-Public Const GC_AUTOLOAD_RELEASE_DATE As String = "2026-11-18"
+Public Const GC_AUTOLOAD_VERSION As String = "3.6.0"
+Public Const GC_AUTOLOAD_RELEASE_DATE As String = "2026-12-26"
 '==============================================================================
 ' GC AutoLoad
 '==============================================================================
 '
 ' VERSION HISTORY
+' v3.6.0 - 2026-12-26
+' - Added per-SKU HasHeader (0/1) in Database column I.
+' - Shortened only the final Name A copy in each set to its first word.
+' - Preserved full normalized names and all other output copies.
+' - Included HasHeader in batch validation before Load Data and XML export.
+'
 ' v3.5.2 - 2026-11-18
 ' - Added ALL or single-SKU selection from AutoLoad-Input!C2.
 ' - Single-SKU translation clears normalized and all Database SKU outputs first.

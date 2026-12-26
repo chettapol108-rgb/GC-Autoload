@@ -1,6 +1,18 @@
 # GC-Autoload
 VB code which have to be pasted into .xlam file again for showing as a ribbon in Excel
 
+## ชื่อหัวแผง HasHeader (v3.6.0)
+
+Database ต้องมีคอลัมน์ A:I ตามลำดับ `SKU, Set, Name A, Name B, Name C, Name D, OID, Barcode, HasHeader` และกรอก HasHeader เป็น `0` หรือ `1` ทุก SKU ที่ประมวลผล หากเดิมคอลัมน์ I เป็นรายการ PLATFORM ให้ย้ายรายการนั้นไปคอลัมน์ J และตรวจ dropdown Platform ให้อ้างอิงตามด้วย
+
+- `HasHeader=1`: Load Data ใช้ข้อความหลัง Trim ก่อนช่องว่างปกติตัวแรก เฉพาะ Name_A สำเนาสุดท้ายของ **ทุกชุด** เช่น `NAPHAKIN NAMWONG` เป็น `NAPHAKIN` และ `ด.ช.นภคิน นามวงศ์` เป็น `ด.ช.นภคิน` ถ้าไม่มีช่องว่างใช้ชื่อทั้งหมด
+- `HasHeader=0`: ใช้ชื่อเต็มทุกสำเนาตามเดิม ช่องว่างและชื่อในสำเนาปกติไม่ถูกแก้ไขโดยกติกาหัวแผง
+- จำนวน Name A รวมช่องหัวแผงอยู่แล้ว เช่น 12 คือชื่อเต็ม 11 สำเนาและหัวแผง 1 ช่อง ถ้า Name A=1 ช่องนั้นจะเป็นหัวแผง หาก Name A=0 ต้องตั้ง HasHeader=0
+- เก็บชื่อเต็มใน NormalizedInput และเปลี่ยนค่าเฉพาะตอน Load; Export XML อ่านค่าจากชีต SKU ตามเดิม ไม่ต้องเพิ่มตัวแปรหรือคอลัมน์ในชีต SKU แต่ต้องผูก Name_A ตัวสุดท้ายของแต่ละชุดกับตำแหน่งหัวแผงใน Illustrator ให้ถูกต้อง
+- เปลี่ยน HasHeader หลัง Translate/Load ต้อง Translate และ Load ใหม่ก่อน Export โค้ดรุ่นนี้ไม่รับเทมเพลตที่ไม่มี HasHeader หรือปล่อยค่าไว้เป็นช่องว่าง
+
+นำ source ที่แก้เข้า add-in สำหรับพัฒนาแล้ว Compile และรัน `GC_TestHeaderProcessing` ตามคู่มือใน `tests/README.md` ก่อนใช้งานจริง source รุ่นนี้เป็น v3.6.0 แต่ต้องนำเข้าและบันทึก add-in เพื่อให้ Excel ใช้รุ่นใหม่
+
 ## ประมวลผลทุก SKU หรือเลือก SKU แยกตาม Platform (v3.5.2)
 
 Translate Input, Load Data และ Export XML ใช้ SKU ที่พบใน input ของ platform ที่เลือก และไม่จำเป็นต้องเรียง SKU ติดกัน Source ปัจจุบันเพิ่มตัวเลือก `AutoLoad-Input!C2`: เลือก `ALL` เพื่อทำทุก SKU เหมือนเดิม หรือเลือก SKU จาก Database เพื่อทำเฉพาะสินค้านั้น เปรียบเทียบโดยไม่สนตัวพิมพ์เล็กใหญ่และช่องว่างหัวท้าย C2 ว่างหรือไม่พบ SKU จะหยุดก่อนล้างข้อมูล จำนวนชุดและสำเนายังคงอ่านจาก Database โดยตรง

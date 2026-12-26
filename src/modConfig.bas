@@ -16,6 +16,7 @@ Public Type AutoLoadConfig
     CopyNameD As Long
     CopyOID As Long
     CopyBarcode As Long
+    HasHeader As Boolean
     
     DateYMD As String
     DateMMDD As String
@@ -55,12 +56,12 @@ Public Function ReadConfig(ByVal wb As Workbook) As AutoLoadConfig
     ReadConfig = cfg
 End Function
 
-' Both selection modes read per-SKU settings directly from Database B:H.
+' Both selection modes read per-SKU settings directly from Database B:I.
 Public Sub ReadSkuConfig(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig, ByVal sku As String)
     Dim ws As Worksheet, r As Long, foundRow As Long, c As Long
     Dim headers As Variant
     Set ws = wb.Worksheets("Database")
-    headers = Array("SKU", "Set", "Name A", "Name B", "Name C", "Name D", "OID", "Barcode")
+    headers = Array("SKU", "Set", "Name A", "Name B", "Name C", "Name D", "OID", "Barcode", "HasHeader")
     For c = 0 To UBound(headers)
         If StrComp(Trim$(CStr(ws.Cells(1, c + 1).Value2)), headers(c), vbTextCompare) <> 0 Then
             Err.Raise vbObjectError + 2100, "ReadSkuConfig", "Unexpected Database header in column " & (c + 1)
@@ -82,10 +83,27 @@ Public Sub ReadSkuConfig(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig, ByVa
     cfg.CopyNameD = ReadCopyCount(ws.Cells(foundRow, "F"))
     cfg.CopyOID = ReadCopyCount(ws.Cells(foundRow, "G"))
     cfg.CopyBarcode = ReadCopyCount(ws.Cells(foundRow, "H"))
+    cfg.HasHeader = ReadHeaderFlag(ws.Cells(foundRow, "I"))
+    If cfg.HasHeader And cfg.CopyNameA = 0 Then
+        Err.Raise vbObjectError + 2115, , "HasHeader requires at least one Name A copy for SKU: " & cfg.sku
+    End If
     If CDbl(cfg.CopyNameA) + cfg.CopyNameB + cfg.CopyNameC + cfg.CopyNameD + cfg.CopyOID + cfg.CopyBarcode = 0 Then
         Err.Raise vbObjectError + 2103, , "No output copies configured for SKU: " & cfg.sku
     End If
 End Sub
+
+Private Function ReadHeaderFlag(ByVal cell As Range) As Boolean
+    Dim flag As Double
+    If IsError(cell.Value2) Then GoTo InvalidFlag
+    If IsEmpty(cell.Value2) Or VarType(cell.Value2) = vbBoolean Then GoTo InvalidFlag
+    If Not IsNumeric(cell.Value2) Then GoTo InvalidFlag
+    flag = CDbl(cell.Value2)
+    If flag <> 0 And flag <> 1 Then GoTo InvalidFlag
+    ReadHeaderFlag = (flag = 1)
+    Exit Function
+InvalidFlag:
+    Err.Raise vbObjectError + 2114, , "HasHeader must be 0 or 1 at Database!" & cell.Address(False, False)
+End Function
 
 Private Function ReadCopyCount(ByVal cell As Range, Optional ByVal positive As Boolean = False) As Long
     Dim n As Double
@@ -185,7 +203,7 @@ Public Function BatchConfigKey(ByVal wb As Workbook, ByRef cfg As AutoLoadConfig
     For Each sku In skus.Keys
         ReadSkuConfig wb, cfg, CStr(sku)
         result = result & "|" & cfg.sku & ":" & cfg.SetsPerRow & ":" & cfg.CopyNameA & ":" & _
-                 cfg.CopyNameB & ":" & cfg.CopyNameC & ":" & cfg.CopyNameD & ":" & cfg.CopyOID & ":" & cfg.CopyBarcode
+                 cfg.CopyNameB & ":" & cfg.CopyNameC & ":" & cfg.CopyNameD & ":" & cfg.CopyOID & ":" & cfg.CopyBarcode & ":" & CStr(cfg.HasHeader)
     Next sku
     BatchConfigKey = result
 End Function
